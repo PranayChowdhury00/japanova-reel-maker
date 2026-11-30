@@ -1,5 +1,5 @@
 """Local-only Reel Maker API with FFmpeg transitions."""
-import http.server, json, pathlib, shutil, subprocess, tempfile, threading, webbrowser, zipfile, io, base64, os, hmac, binascii
+import http.server, json, pathlib, shutil, subprocess, tempfile, threading, webbrowser, zipfile, io, base64, os, hmac, binascii, traceback
 from urllib.parse import urlsplit,parse_qs
 from voice_engine import make_voice
 from avatar_engine import presenter_svg, mouth_intervals, open_expression
@@ -476,7 +476,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 with file.open('rb') as f:shutil.copyfileobj(f,self.wfile)
         except (BrokenPipeError,ConnectionResetError):pass
         except ValueError as e:self.send_error(400,str(e).replace('\n',' ')[:600])
-        except Exception as e:self.send_error(500,str(e).replace('\n',' ')[:1200])
+        except Exception as e:
+            traceback.print_exc()
+            self.send_error(500,str(e).replace('\n',' ')[:1200])
         finally:WORK_SEMAPHORE.release()
 
 if __name__=='__main__':
