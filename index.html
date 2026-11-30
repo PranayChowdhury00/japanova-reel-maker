@@ -594,10 +594,27 @@ function decodeBase64(value){let binary=atob(value),a=new Uint8Array(binary.leng
 async function ensureVoice(){
  if($('voice').value==='off')return null;
  const sig=signature();if(voiceData&&voiceSignature===sig)return voiceData;
- if(voiceBusy)throw Error('Voice generation is already running');
+ if(voiceBusy)throw Error('Voice generation is already running. Allow the current request to finish.');
  voiceBusy=true;$('status').textContent='AI voice তৈরি হচ্ছে... অনলাইন কানেকশন প্রয়োজন।';
  try{
-  let res=await fetch('/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:sig});
+  let res;
+  try {
+    res=await fetch('/voice',{method:'POST',headers:{'Content-Type':'application/json'},body:sig});
+  } catch(networkError) {
+    // A fetch rejection means there was no usable HTTP response. Identify whether
+    // our local server is still reachable without sending duplicate TTS jobs.
+    let healthy=false;
+    try {
+      const controller=new AbortController();
+      const timer=setTimeout(()=>controller.abort(),3500);
+      try{
+        const check=await fetch('/health',{cache:'no-store',signal:controller.signal});
+        healthy=check.ok;
+      }finally{clearTimeout(timer)}
+    }catch(e){}
+    if(!healthy)throw Error('Local Reel Maker server is not responding. Restart START.bat, open http://127.0.0.1:8765 and refresh. If the server window closed, check its error text.');
+    throw Error('Voice request lost its connection while the app server is running. This can happen during long online TTS generation. Try a shorter script, retry once, and check the START.bat window for errors. Original: '+networkError.message);
+  }
   if(!res.ok)throw Error('Voice generation failed: '+(await res.text()).replace(/<[^>]*>/g,' ').slice(-500));
   const data=await res.json();
   if(signature()!==sig)throw Error('Script changed during voice generation. Retry.');
