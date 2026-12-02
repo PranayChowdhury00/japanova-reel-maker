@@ -67,7 +67,7 @@ async def edge_generate(scenes, voice, speed, folder):
                 async def collect():
                     # Edge offsets/durations are reported in 100-nanosecond ticks.
                     with dest.open('wb') as output:
-                        async for chunk in edge_tts.Communicate(caption, voice=voice, rate=rate).stream():
+                        async for chunk in edge_tts.Communicate(caption, voice=voice, rate=rate, max_retries=3, retry_delay=1.2).stream():
                             if chunk['type'] == 'audio':
                                 output.write(chunk['data'])
                             elif chunk['type'] == 'WordBoundary':
@@ -91,8 +91,8 @@ async def edge_generate(scenes, voice, speed, folder):
             raise RuntimeError(
                 f'Edge TTS failed at scene {i+1} after 5 attempts '
                 f'with requested voice {voice}: {type(error).__name__}: '
-                f'{str(error)[:170]}. Check the scene text, internet, '
-                'and installed edge-tts version.'
+                f'{str(error)[:170]}. Scene text: {caption[:95]!r}. '
+                'Check whether this scene has pronounceable text and update edge-tts.'
             )
         paths.append(dest)
         scene_boundaries.append(events)
