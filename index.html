@@ -192,6 +192,7 @@ section{border:1px solid var(--line);box-shadow:0 8px 32px #172c4809;border-radi
 <h2>AI Voiceover Studio <span class="chip">Optional · Online TTS</span></h2>
 <div class="twocol"><div><label for="voice">Narration Voice</label><select id="voice"><option value="off">No Voiceover (music only)</option><option value="bn-BD-PradeepNeural" selected>বাংলা Male — Pradeep</option><option value="bn-BD-NabanitaNeural">বাংলা Female — Nabanita</option><option value="en-US-AndrewNeural">English Male — Andrew</option><option value="en-US-AriaNeural">English Female — Aria</option></select></div>
 <div><label for="voiceSpeed">Voice Speed: <span id="speedValue">1.00×</span></label><input id="voiceSpeed" type="range" min="0.75" max="1.40" step="0.05" value="1"></div></div>
+<label class="asset-edit-toggle" style="margin:10px 0;display:flex;gap:8px;align-items:flex-start"><input id="allowGenericBackup" type="checkbox" style="width:18px;height:18px;flex-shrink:0"> Allow Generic Backup Voice if selected voice fails (may sound female or male; OFF by default)</label>
 <div class="twocol"><button id="generateVoice" type="button" class="secondary">🎙 Generate & Listen Voice</button><button id="stopVoice" type="button" class="secondary">■ Stop Voice</button></div>
 <audio id="voiceAudio" controls style="width:100%;margin-top:12px;display:none"></audio>
 <details class="tip help"><summary>ℹ️ Voice service ও ব্যবহারের শর্ত</summary><div class="help-content">Voice synthesis requires internet and sends the script to Microsoft's online speech service (via edge-tts). No API key. Auto Duration follows the actual speech (up to 60s); Fixed 30s is optional. Very long scripts show a warning instead of cutting off speech. Voice is synced scene-by-scene. For commercially distributed reels, check current service terms and use an appropriately licensed provider.</div></details>
@@ -588,7 +589,7 @@ if(typeof drawCustomImage==='function')drawCustomImage(t);
 if(scenes[i].captionVisible!==false&&local>=Number(scenes[i].captionDelay||0)){
  if($('subtitleMode').value==='short')shortSubtitle(t,i);else subtitle(i);
 }ctx.font='30px system-ui';ctx.fillStyle='#e0e5f0';ctx.textAlign='center';ctx.fillText(`${i+1} / ${scenes.length}`,W/2,1765);ctx.restore()}
-function signature(){return JSON.stringify({scenes:scenes.map(s=>s.text.trim()),voice:$('voice').value,speed:Number($('voiceSpeed').value),duration_mode:$('durationMode').value})}
+function signature(){return JSON.stringify({scenes:scenes.map(s=>s.text.trim()),voice:$('voice').value,speed:Number($('voiceSpeed').value),duration_mode:$('durationMode').value,allow_generic_backup:$('allowGenericBackup').checked})}
 function invalidateVoice(){wordTimings=null;wordTimingSource='estimated';if(voiceURL){URL.revokeObjectURL(voiceURL);voiceURL=null}voiceData=null;voiceSignature='';let a=$('voiceAudio');a.pause();a.removeAttribute('src');a.style.display='none';}
 function decodeBase64(value){let binary=atob(value),a=new Uint8Array(binary.length);for(let i=0;i<binary.length;i++)a[i]=binary.charCodeAt(i);return a}
 async function ensureVoice(){
@@ -628,6 +629,7 @@ async function ensureVoice(){
 }
 $('voice').onchange=()=>{invalidateVoice();draw(0)};
 $('voiceSpeed').oninput=()=>{$('speedValue').textContent=Number($('voiceSpeed').value).toFixed(2)+'×';invalidateVoice()};
+$('allowGenericBackup').onchange=()=>{invalidateVoice();$('status').textContent=$('allowGenericBackup').checked?'Generic Backup ON: male/female timbre is not guaranteed.':'Generic Backup OFF: only the selected voice will be used.'};
 $('generateVoice').onclick=async()=>{try{prepare();await ensureVoice();$('voiceAudio').play().catch(()=>{})}catch(e){$('status').textContent='Error: '+e.message}};
 $('stopVoice').onclick=()=>{$('voiceAudio').pause();if(bg instanceof HTMLVideoElement)bg.pause();cancelAnimationFrame(raf)};
 function play(){cancelAnimationFrame(raf);$('voiceAudio').pause();if(voiceData&&$('voice').value!=='off'){$('voiceAudio').currentTime=0;$('voiceAudio').play().catch(()=>{})}if(bg instanceof HTMLVideoElement){bg.currentTime=0;bg.play().catch(()=>{})}let start=performance.now(),length=reelLength();$('progress').max=length;function tick(now){let elapsed=(now-start)/1000;let t=Math.min(Math.max(0,length-.001),voiceData&&$('voice').value!=='off'&&!$('voiceAudio').paused?Math.max(elapsed,$('voiceAudio').currentTime):elapsed);draw(t);$('progress').value=t;timelineTime=t;if($('timelineScrub')){$('timelineScrub').value=t.toFixed(2);$('timelineClock').textContent=t.toFixed(1)+'s / '+length.toFixed(1)+'s';markTimelineScene()}if(elapsed<length)raf=requestAnimationFrame(tick);else{if(bg instanceof HTMLVideoElement)bg.pause();$('voiceAudio').pause();$('status').textContent='Preview শেষ'}}raf=requestAnimationFrame(tick)}
@@ -668,7 +670,7 @@ function checkBeforeExport(){
  }
 }
 
-const PROJECT_SETTINGS=['brand','quality','durationMode','voice','voiceSpeed','avatar','avatarPosition','motionMode','motionStyle','motionPosition','motionSize','subtitleMode','subtitleColor','subtitlePosition','subtitleSize','theme','textPreset','fontWeight','textEffect','transition','fontSize'];
+const PROJECT_SETTINGS=['allowGenericBackup','brand','quality','durationMode','voice','voiceSpeed','avatar','avatarPosition','motionMode','motionStyle','motionPosition','motionSize','subtitleMode','subtitleColor','subtitlePosition','subtitleSize','theme','textPreset','fontWeight','textEffect','transition','fontSize'];
 let projectURL=null;
 function captureProject(){
  prepare();
@@ -711,6 +713,7 @@ function safeSetting(id,value){
  const el=$(id);if(!el||value===undefined||value===null)return;
  const v=String(value);
  if(el.tagName==='SELECT'&&!Array.from(el.options).some(o=>o.value===v))return;
+ if(el.type==='checkbox'){el.checked=value===true||v==='true';return}
  if(el.type==='range' && (!Number.isFinite(Number(v))||Number(v)<Number(el.min)||Number(v)>Number(el.max)))return;
  el.value=v;
 }
