@@ -142,7 +142,9 @@ def _sync_audio(paths, durations, starts, folder, speed_factor=1.):
         raise RuntimeError('Voice mixing produced no audio')
     return output
 
-def make_voice(scenes, voice, speed, duration_mode='auto'):
+def make_voice(scenes, voice, speed, duration_mode='auto', allow_generic_backup=False):
+    if type(allow_generic_backup) is not bool:
+        raise ValueError('Invalid generic backup setting')
     if duration_mode not in ('auto','fixed30'):
         raise ValueError('Invalid duration mode')
     if voice not in VOICES:
@@ -169,6 +171,12 @@ def make_voice(scenes, voice, speed, duration_mode='auto'):
             provider = 'Edge Neural Voice'
         except Exception as exc:
             primary_error = str(exc)
+            if not allow_generic_backup:
+                raise RuntimeError(
+                    f'Selected voice {voice} is unavailable. Generic backup is disabled to preserve the requested Male/Female voice. '
+                    'Try again or explicitly enable Generic Backup (voice gender not guaranteed). '
+                    f'Edge error: {primary_error[:180]}'
+                ) from exc
             try:
                 paths = google_generate(captions, voice, speed, folder)
                 scene_boundaries = [[] for _ in paths]
@@ -258,6 +266,7 @@ def make_voice(scenes, voice, speed, duration_mode='auto'):
             'total_seconds': round(sum(durations), 3),
             'duration_mode': duration_mode,
             'voice': voice,
+            'generic_backup_used': provider.startswith('Google'),
             'word_timings': word_timings,
             'timing_source': timing_source,
             'spoken_seconds': round(sum(lengths), 2),
