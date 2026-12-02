@@ -57,7 +57,10 @@ async def edge_generate(scenes, voice, speed, folder):
         dest = folder / f'voice-{i}.mp3'
         error = None
         events = []
-        for attempt in range(3):
+        # Intermittent WebSocket failures can affect a single scene even when
+        # the selected voice and other scene audio are valid. Retry that scene
+        # with the same exact voice; never substitute a different speaker.
+        for attempt in range(5):
             dest.unlink(missing_ok=True)
             events = []
             try:
@@ -80,10 +83,17 @@ async def edge_generate(scenes, voice, speed, folder):
                 raise RuntimeError('No audio data returned')
             except Exception as exc:
                 error = exc
-                if attempt < 2:
-                    await asyncio.sleep(1.5 * (attempt + 1))
+                # Keep attempts bounded so truly unavailable voices fail
+                # rather than silently switching to an unspecified gender.
+                if attempt < 4:
+                    await asyncio.sleep(min(12, 1.5 * (2 ** attempt)))
         if error is not None:
-            raise RuntimeError(f'Edge TTS failed at scene {i+1}: {type(error).__name__}: {str(error)[:170]}')
+            raise RuntimeError(
+                f'Edge TTS failed at scene {i+1} after 5 attempts '
+                f'with requested voice {voice}: {type(error).__name__}: '
+                f'{str(error)[:170]}. Check the scene text, internet, '
+                'and installed edge-tts version.'
+            )
         paths.append(dest)
         scene_boundaries.append(events)
     return paths, scene_boundaries
