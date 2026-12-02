@@ -437,7 +437,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 size=int(self.headers.get('Content-Length','0'))
                 if not 0<size<32000:raise ValueError('Invalid voice request size')
                 request=json.loads(self.rfile.read(size))
-                result=make_voice(request['scenes'],request['voice'],float(request['speed']),request.get('duration_mode','auto'))
+                result=make_voice(request['scenes'],request['voice'],float(request['speed']),request.get('duration_mode','auto'),request.get('allow_generic_backup',False))
                 payload=json.dumps(result).encode('utf8')
                 self.send_response(200)
                 self.send_header('Content-Type','application/json; charset=utf-8')
